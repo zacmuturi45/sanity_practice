@@ -1,10 +1,4 @@
 import { client } from "@/lib/sanity";
-import React from "react";
-import {
-  createImageUrlBuilder,
-  type SanityImageSource,
-} from "@sanity/image-url";
-import { PortableText } from "next-sanity";
 import PortableTextRenderer from "@/app/Components/portableText";
 
 async function getPost(slug: string) {
@@ -22,6 +16,31 @@ async function getPost(slug: string) {
     { slug: slug },
   );
 }
+
+// The parameter object: ({ params })
+
+/* 
+##function post({ params })
+## Next.js automatically passes an object(prop) into your page component
+That object looks like:
+ {
+    params: { slug: "how-i-built-gamebug"}
+ }
+
+** So you're using object destructuring: { params } instead of props.params
+
+Typescript: params: Promise<{ slug: string }>;
+
+It tells TypeScript: "params is an object, and inside it there is a Promise that resolves to { slug: string }"
+
+Why is params a Promise here? 
+In newer Next.js versions (especially App Router updates), params can be treated as async, depending on:
+* server streaming behavior
+*dynamic route resolution
+*React Server Components improvements
+
+So instead of params: { slug: string } you sometimes see: params: Promise<{ slug: string}>
+*/
 
 export default async function post({
   params,

@@ -4,5 +4,5 @@ export const client = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID!,
   dataset: process.env.NEXT_PUBLIC_SANITY_DATASET!,
   apiVersion: "2026-06-01",
-  useCdn: false, // Set to false for fresh data
+  useCdn: true, // Set to false for fresh data
 });

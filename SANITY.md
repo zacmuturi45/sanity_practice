@@ -14,9 +14,9 @@ npm i -g @sanity/cli
 
 ## Step 2: Create a New Sanity Project
 
-### What You Created
+### What You are Creating
 
-You created **Sanity Studio**, which is:
+You are creating a **Sanity Studio**, which is:
 
 - ✅ A React application specifically for content management
 - ✅ Your admin panel / CMS backend
@@ -102,11 +102,12 @@ lib/sanity.js
 import { createClient } from "next-sanity";
 
 export const client = createClient({
-  projectId: "your-project-id",
-  dataset: "production",
-  apiVersion: "2024-01-01",
-  useCdn: true,
+  projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID!,
+  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET!,
+  apiVersion: "2026-06-01",
+  useCdn: true, // Set to false for fresh data
 });
+
 ```
 
 ### Configuration Breakdown
@@ -683,4 +684,122 @@ Equivalent SQL:
 SELECT title, slug, publishedAt
 FROM posts
 ORDER BY publishedAt DESC;
+```
+
+# Rendering Portable Text
+
+## Why we need a renderer
+
+- By default, standard HTML rendering doesn't know what to do with custom Sanity objects like inline images or complex text blocks.
+- The solution is a custom component that maps Sanity's JSON format to native React components.
+- This is what PortableText renderer does for us.
+
+## The Core Architecture
+
+- Instead of saving rich text as arbitrary strings of HTML, Sanity saves it as an array of structured JSON blocks.
+
+```javascript
+import { client } from "@/lib/sanity";
+import { createImageUrlBuilder, SanityImageSource } from "@sanity/image-url";
+import { PortableText } from "next-sanity";
+import Image from "next/image";
+
+const builder = createImageUrlBuilder(client);
+function urlFor(source: SanityImageSource) {
+  return builder.image(source);
+}
+
+/*
+What urlFor does:
+
+**Sanity images are stored as references, not direct URLs.
+Example stored value:
+
+{
+  _type: "image",
+  asset: {
+    _ref: "image-abc123"
+  }
+}
+
+We use urlFor() to convert that into a real CDN URL:
+Sanity asset -> CDN image URL
+*/
+
+const components = {
+  // Custom Image Rendering
+  /*
+What is happening here?
+** When Portable Text encounters:
+{
+  _type: "image"
+}
+
+It calls this renderer
+  */
+  types: {
+    /* PortableText will call this function when it encounters an image.
+
+    GENERATE CDN URL
+    ** urlFor(value).width(800).url()
+    This fetches image from Sanity CDN, resizes it to 800px width and returns an optimized URL.
+
+    We use Next.js image for lazy loading, optimization and responsive rendering.
+    Next.js needs dimensions for layout stability (prevent CLS issues)
+    */
+    image: ({ value }: any) => {
+      return (
+        <Image
+          src={urlFor(value).width(800).url()}
+          alt={value.alt || "Image"}
+          style={{ margin: "20px 0", borderRadius: "8px", width: "auto" }}
+          width={800}
+          height={400}
+        />
+      );
+    },
+  },
+
+  /*
+  BLOCK (Text) Rendering
+  In Portable Text, paragraphs, headings, lists are all 'blocks'.
+
+  Mapping logic. A Sanity block type maps to a React output
+  h1 => <h1>
+  h2 => <h2>
+  h3 => <h3>
+  normal => <p>
+
+  Why this matters
+  Without this mapping, everything would render as generic text.
+  This gives full control over typography, spacing, styling system and design consistency.
+  */
+
+  block: {
+    h1: ({ children }: any) => <h1>{children}</h1>,
+    h2: ({ children }: any) => <h2>{children}</h2>,
+    h3: ({ children }: any) => <h3>{children}</h3>,
+
+    normal: ({ children }: any) => <p>{children}</p>,
+  },
+};
+
+/*
+THE RENDERER COMPONENT
+What is value? => It is the Sanity body field:
+
+body: [
+  { _type: "block", ... },
+  { _type: "image", ... }
+]
+
+Flow:
+
+Sanity "body" -> PortableText component -> Custom "components" mapping -> React elements -> Rendered blog content
+*/
+export default function PortableTextRenderer({ value }: any) {
+  return <PortableText value={value} components={components} />;
+}
+
+
 ```
